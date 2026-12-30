@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClipPilot</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root { color-scheme: dark; --bg:#17213a; --panel:#202c4a; --ink:#f3f6ff; --mute:#aab5d3; --mark:#ffd23f; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px;
+         background:var(--bg); color:var(--ink); font-family:'Bricolage Grotesque',system-ui,sans-serif; }
+  main { width:100%; max-width:380px; }
+  h1 { font-size:2.4rem; margin:0 0 4px; }
+  p { color:var(--mute); }
+  .timeline { display:flex; gap:3px; height:10px; margin:16px 0 24px; }
+  .timeline i { background:var(--panel); flex:2; }
+  .timeline i:nth-child(2) { flex:4; background:var(--mark); }
+  input, button { width:100%; padding:12px; margin-top:10px; font:inherit; border-radius:6px; }
+  input { background:var(--panel); color:var(--ink); border:1px solid #3c4a70; }
+  button { border:0; background:var(--mark); color:#17213a; font-weight:700; cursor:pointer; }
+  button.plain { background:transparent; color:var(--ink); border:1px solid #3c4a70; }
+  :focus-visible { outline:2px solid var(--mark); outline-offset:2px; }
+  [hidden] { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>ClipPilot</h1>
+  <p>Type a topic, get a one-minute video.</p>
+  <div class="timeline" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <form id="auth">
+    <input id="name" placeholder="Full name" aria-label="Full name" hidden>
+    <input id="email" type="email" placeholder="Email" aria-label="Email" required>
+    <input id="password" type="password" placeholder="Password (8+ characters)" aria-label="Password" minlength="8" required>
+    <button id="submit">Sign in</button>
+    <button type="button" class="plain" id="google">Continue with Google</button>
+    <button type="button" class="plain" id="toggle">Create an account</button>
+  </form>
+
+  <section id="dash" hidden>
+    <h2 id="hello"></h2>
+    <p id="details"></p>
+    <button id="logout">Sign out</button>
+  </section>
+  <p id="msg" role="status"></p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let signingUp = false;
+
+(async () => {
+  const cfg = await (await fetch('/config')).json();
+  const sb = supabase.createClient(cfg.url, cfg.key);
+  const say = text => $('msg').textContent = text;
+
+  async function show(session) {
+    $('auth').hidden = !!session;
+    $('dash').hidden = !session;
+    if (!session) return;
+    const res = await fetch('/api/me', { headers: { Authorization: 'Bearer ' + session.access_token } });
+    const data = await res.json();
+    if (!res.ok) return say(data.detail);
+    say('');
+    $('hello').textContent = 'Welcome, ' + (data.full_name || data.email);
+    $('details').textContent = data.email + ' signed up with ' + data.provider;
+  }
+
+  sb.auth.onAuthStateChange((_event, session) => setTimeout(() => show(session), 0));
+
+  $('toggle').onclick = () => {
+    signingUp = !signingUp;
+    $('name').hidden = !signingUp;
+    $('submit').textContent = signingUp ? 'Create account' : 'Sign in';
+    $('toggle').textContent = signingUp ? 'I already have an account' : 'Create an account';
+    say('');
+  };
+
+  $('auth').onsubmit = async e => {
+    e.preventDefault();
+    say('Please wait…');
+    const email = $('email').value, password = $('password').value;
+    const { error } = signingUp
+      ? await sb.auth.signUp({ email, password, options: {
+          data: { full_name: $('name').value }, emailRedirectTo: location.origin } })
+      : await sb.auth.signInWithPassword({ email, password });
+    say(error ? error.message : signingUp ? 'Check your email and click the verification link.' : '');
+  };
+
+  $('google').onclick = async () => {
+    const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } });
+    if (error) say(error.message);
+  };
+
+  $('logout').onclick = () => sb.auth.signOut();
+})();
+</script>
+</body>
+</html>
