@@ -20,7 +20,7 @@ The built-in sender only delivers to your Supabase team members (about 2 per hou
 - [x] Supabase `profiles` table verified (duplicate `profiless` removed)
 - [x] `.gitignore` verified (`.env` excluded)
 - [ ] Google Sign-in end-to-end flow (frontend/token test pending)
-- [ ] Code pushed to GitHub
+- [x] Code pushed to GitHub
 
 ## Design (Figma)
 - [YT PILOT Figma Design](https://www.figma.com/design/lfRtuzoxThg2m0eXndNAg0/Untitled?node-id=0-1&t=o7yozyC74doRnqy2-1)
